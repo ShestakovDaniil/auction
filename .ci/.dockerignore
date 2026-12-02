@@ -1,3 +1,5 @@
 *
 !Jenkins.Dockerfile
 !Checks.Dockerfile
+!Dind.Dockerfile
+!registry/ca.crt

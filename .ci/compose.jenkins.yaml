@@ -25,7 +25,9 @@ services:
       - registry_data:/var/lib/registry
 
   dind:
-    image: docker:29-dind
+    build:
+      context: .
+      dockerfile: Dind.Dockerfile
     privileged: true
     depends_on:
       workspace-init:
@@ -38,7 +40,6 @@ services:
       - ./dind-daemon.json:/etc/docker/daemon.json:ro
       - client_certs:/certs/client
       - workspaces:/var/jenkins_home/workspace
-      - ./registry/docker-certs:/etc/docker/certs.d:ro
     healthcheck:
       test: ["CMD", "docker", "-H", "unix:///var/run/docker.sock", "info"]
       interval: 5s
@@ -65,7 +66,6 @@ services:
       - jenkins_home:/var/jenkins_home
       - workspaces:/var/jenkins_home/workspace
       - client_certs:/certs/client:ro
-      - ./registry/docker-certs:/etc/docker/certs.d:ro
 
 volumes:
   jenkins_home:
