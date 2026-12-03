@@ -13,7 +13,8 @@ RUN apt-get update \
 
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir pip==26.3 setuptools==84.2.1 \
-    && python -m pip install --no-cache-dir -r requirements.txt
+    && python -m pip install --no-cache-dir -r requirements.txt \
+    && python -m pip uninstall -y pip
 
 RUN groupadd --system --gid 10001 auction \
     && useradd --system --uid 10001 --gid 10001 --home-dir /opt/auction --no-create-home auction \
