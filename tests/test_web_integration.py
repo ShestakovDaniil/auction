@@ -84,3 +84,32 @@ def test_catalog_search_and_status_filter(http_client, db, actors):
     absent = http_client.get("/?q=NoSuchProduct&status=active")
     assert absent.status_code == 200
     assert "Unique Antique Camera" not in absent.text
+
+
+def test_catalog_sort_by_current_price(http_client, db, actors):
+    seller, buyer, _, _ = actors
+    for title, price in (("Sort Low", "50"), ("Sort Mid", "100"), ("Sort High", "200")):
+        lot = create_lot(db, seller, LotCreate(title=title, start_price=price))
+        create_auction(
+            db,
+            seller,
+            AuctionCreate(
+                lot_id=lot.id,
+                start_time=datetime.now() - timedelta(minutes=1),
+                end_time=datetime.now() + timedelta(hours=1),
+            ),
+        )
+
+    http_client.cookies.set("access_token", create_access_token(buyer))
+    for sort, titles in (
+        ("price_asc", ("Sort Low", "Sort Mid", "Sort High")),
+        ("price_desc", ("Sort High", "Sort Mid", "Sort Low")),
+    ):
+        response = http_client.get(f"/?q=Sort&status=active&sort={sort}")
+        assert response.status_code == 200
+        positions = [response.text.index(f">{title}</a>") for title in titles]
+        assert positions == sorted(positions)
+
+    sorted_page = http_client.get("/?sort=price_asc")
+    assert sorted_page.status_code == 200
+    assert 'class="button button-ghost" href="/"' in sorted_page.text
