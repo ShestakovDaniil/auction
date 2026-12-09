@@ -155,7 +155,7 @@ docker exec "$RUN_KEY-tools" sh -ec '
         stage('Build candidate') {
             steps {
                 sh '''
-                    docker build --pull --label "org.opencontainers.image.revision=$COMMIT_SHA" \
+                    docker build --pull --no-cache --label "org.opencontainers.image.revision=$COMMIT_SHA" \
                         --tag "$CANDIDATE_IMAGE" .
                     docker image inspect --format '{{.Id}}' "$CANDIDATE_IMAGE" > reports/image-id.txt
                 '''
@@ -256,6 +256,61 @@ grep -q '^AUCTION_IMAGE=' .env.container
 docker pull "$image"
 sed -i "s|^AUCTION_IMAGE=.*|AUCTION_IMAGE=$image|" .env.container
 docker compose --env-file .env.container up -d --no-build --pull never
+REMOTE
+'''
+                }
+            }
+        }
+        stage('Verify staging') {
+            when {
+                allOf {
+                    branch 'develop'
+                    not { changeRequest() }
+                }
+            }
+            steps {
+                withCredentials([sshUserPrivateKey(
+                    credentialsId: 'auction-staging-ssh',
+                    keyFileVariable: 'DEPLOY_KEY',
+                    usernameVariable: 'DEPLOY_USER'
+                )]) {
+                    sh '''#!/bin/bash
+set -euo pipefail
+ssh-keyscan -T 5 -t ed25519 172.16.10.10 > "$WORKSPACE/auction_known_hosts"
+ssh-keygen -lf "$WORKSPACE/auction_known_hosts" |
+    grep -Fq 'SHA256:9A5UYekV8PXVvCCwWU9xKk15beNl/7TZRz6G8ZHj/4g'
+
+ssh -i "$DEPLOY_KEY" \
+    -o IdentitiesOnly=yes \
+    -o BatchMode=yes \
+    -o StrictHostKeyChecking=yes \
+    -o UserKnownHostsFile="$WORKSPACE/auction_known_hosts" \
+    "$DEPLOY_USER@172.16.10.10" "bash -s -- '$RELEASE_IMAGE'" <<'REMOTE'
+set -euo pipefail
+image="$1"
+revision="${image##*:}"
+cd /opt/auction-staging
+
+docker compose --env-file .env.container ps -a
+
+for attempt in $(seq 1 30); do
+    health=$(docker inspect auction-staging-app-1 --format '{{.State.Health.Status}}')
+    [ "$health" = healthy ] && break
+    sleep 2
+done
+[ "$health" = healthy ]
+[ "$(docker inspect auction-staging-db-1 --format '{{.State.Health.Status}}')" = healthy ]
+[ "$(docker inspect auction-staging-migrate-1 --format '{{.State.ExitCode}}')" = 0 ]
+
+[ "$(docker inspect auction-staging-app-1 --format '{{.Config.Image}}')" = "$image" ]
+[ "$(docker inspect auction-staging-app-1 --format '{{.Image}}')" = \
+  "$(docker image inspect "$image" --format '{{.Id}}')" ]
+[ "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$revision" ]
+
+curl -fsS --max-time 5 http://172.16.10.10:8011/health |
+    grep -Fq '"status":"ok"'
+
+docker compose --env-file .env.container exec -T app python -m scripts.release_smoke
 REMOTE
 '''
                 }
