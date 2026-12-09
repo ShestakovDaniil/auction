@@ -8,6 +8,11 @@ if [[ ! "$tag" =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 cd /opt/auction-staging
+exec 9>.deploy.lock
+if ! flock -n 9; then
+    echo "Another staging deployment is running" >&2
+    exit 75
+fi
 image="registry:5000/auction:$tag"
 previous="$(sed -n 's/^AUCTION_IMAGE=//p' .env.container)"
 test -n "$previous"
@@ -33,6 +38,11 @@ test "$(docker inspect auction-staging-db-1 --format '{{.State.Health.Status}}')
 test "$(docker inspect auction-staging-migrate-1 --format '{{.State.ExitCode}}')" = 0
 test "$(curl -fsS --max-time 5 http://172.16.10.10:8011/health)" = '{"status":"ok"}'
 test "$(curl -fsS --max-time 5 http://172.16.10.10:8011/version)" = "{\"version\":\"$image\"}"
+
+test "$(docker inspect auction-staging-app-1 --format '{{.Config.Image}}')" = "$image"
+test "$(docker inspect auction-staging-app-1 --format '{{.Image}}')" = \
+    "$(docker image inspect "$image" --format '{{.Id}}')"
+docker compose --env-file .env.container exec -T app python -m scripts.release_smoke
 
 echo "Release verified: $image"
 echo "Previous image saved in /opt/auction-staging/.previous-image"
