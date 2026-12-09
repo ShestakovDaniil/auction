@@ -223,6 +223,44 @@ docker run --rm --name "$RUN_KEY-compose" \
                 }
             }
         }
+        stage('Deploy staging') {
+            when {
+                allOf {
+                    branch 'develop'
+                    not { changeRequest() }
+                }
+            }
+            steps {
+                withCredentials([sshUserPrivateKey(
+                    credentialsId: 'auction-staging-ssh',
+                    keyFileVariable: 'DEPLOY_KEY',
+                    usernameVariable: 'DEPLOY_USER'
+                )]) {
+                    sh '''#!/bin/bash
+set -euo pipefail
+ssh-keyscan -T 5 -t ed25519 172.16.10.10 > "$WORKSPACE/auction_known_hosts"
+ssh-keygen -lf "$WORKSPACE/auction_known_hosts" |
+    grep -Fq 'SHA256:9A5UYekV8PXVvCCwWU9xKk15beNl/7TZRz6G8ZHj/4g'
+
+ssh -i "$DEPLOY_KEY" \
+    -o IdentitiesOnly=yes \
+    -o BatchMode=yes \
+    -o StrictHostKeyChecking=yes \
+    -o UserKnownHostsFile="$WORKSPACE/auction_known_hosts" \
+    "$DEPLOY_USER@172.16.10.10" "bash -s -- '$RELEASE_IMAGE'" <<'REMOTE'
+set -eu
+image="$1"
+[[ "$image" =~ ^registry:5000/auction:[0-9a-f]{40}$ ]] || exit 1
+cd /opt/auction-staging
+grep -q '^AUCTION_IMAGE=' .env.container
+docker pull "$image"
+sed -i "s|^AUCTION_IMAGE=.*|AUCTION_IMAGE=$image|" .env.container
+docker compose --env-file .env.container up -d --no-build --pull never
+REMOTE
+'''
+                }
+            }
+        }
     }
 
     post {
