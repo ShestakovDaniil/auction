@@ -42,7 +42,7 @@ test "$(curl -fsS --max-time 5 http://172.16.10.10:8011/version)" = "{\"version\
 test "$(docker inspect auction-staging-app-1 --format '{{.Config.Image}}')" = "$image"
 test "$(docker inspect auction-staging-app-1 --format '{{.Image}}')" = \
     "$(docker image inspect "$image" --format '{{.Id}}')"
-docker compose --env-file .env.container exec -T app python -m scripts.release_smoke
+docker compose --env-file .env.container exec -T app python -m scripts.release_smoke </dev/null
 
 echo "Release verified: $image"
 echo "Previous image saved in /opt/auction-staging/.previous-image"

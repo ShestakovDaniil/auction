@@ -48,8 +48,16 @@
                 <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Все</option>
             </select>
         </label>
+        <label class="select-field">
+            <span class="sr-only">Сортировка</span>
+            <select name="sort">
+                <option value="default" {% if sort_by == 'default' %}selected{% endif %}>По умолчанию</option>
+                <option value="price_asc" {% if sort_by == 'price_asc' %}selected{% endif %}>Сначала дешёвые</option>
+                <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Сначала дорогие</option>
+            </select>
+        </label>
         <button class="button button-primary" type="submit">Найти</button>
-        {% if q or status_filter != 'active' %}<a class="button button-ghost" href="/">Сбросить</a>{% endif %}
+        {% if q or status_filter != 'active' or sort_by != 'default' %}<a class="button button-ghost" href="/">Сбросить</a>{% endif %}
     </form>
 
     {% if auctions %}
@@ -87,7 +95,7 @@
     {% if total_pages > 1 %}
     <nav class="pagination" aria-label="Страницы каталога">
         {% if page > 1 %}
-            <a href="/?page={{ page - 1 }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}">← Назад</a>
+            <a href="/?page={{ page - 1 }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}">← Назад</a>
         {% else %}<span class="disabled">← Назад</span>{% endif %}
 
         <div class="page-numbers">
@@ -95,7 +103,7 @@
                 {% if number == page %}
                     <span class="current">{{ number }}</span>
                 {% elif number == 1 or number == total_pages or (number >= page - 2 and number <= page + 2) %}
-                    <a href="/?page={{ number }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ number }}</a>
+                    <a href="/?page={{ number }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}">{{ number }}</a>
                 {% elif number == page - 3 or number == page + 3 %}
                     <span class="ellipsis">…</span>
                 {% endif %}
@@ -103,7 +111,7 @@
         </div>
 
         {% if page < total_pages %}
-            <a href="/?page={{ page + 1 }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}">Вперёд →</a>
+            <a href="/?page={{ page + 1 }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}">Вперёд →</a>
         {% else %}<span class="disabled">Вперёд →</span>{% endif %}
     </nav>
     {% endif %}

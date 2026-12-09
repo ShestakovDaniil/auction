@@ -107,6 +107,39 @@ def main():
     status, actual = buyer.request("GET", f"/api/auctions/{auction['id']}")
     assert status == 200
     assert Decimal(str(actual["current_price"])) == Decimal("120.00")
+    expensive_title = f"Smoke expensive {suffix}"
+    status, expensive_lot = seller.request(
+        "POST",
+        "/api/lots",
+        {"title": expensive_title, "start_price": "250.00"},
+        csrf=True,
+    )
+    assert status == 201
+    status, _ = seller.request(
+        "POST",
+        "/api/auctions",
+        {
+            "lot_id": expensive_lot["id"],
+            "start_time": (now - timedelta(minutes=1)).isoformat(),
+            "end_time": (now + timedelta(hours=1)).isoformat(),
+        },
+        csrf=True,
+    )
+    assert status == 201
+
+    cheap_title = f"Smoke lot {suffix}"
+    for sort, first, second in (
+        ("price_asc", cheap_title, expensive_title),
+        ("price_desc", expensive_title, cheap_title),
+    ):
+        status, page = buyer.request(
+            "GET",
+            "/?" + urlencode({"q": suffix, "status": "active", "sort": sort}),
+        )
+        assert status == 200
+        assert page.index(first.encode()) < page.index(second.encode())
+    print("Catalog sort OK")
+
     print(f"Smoke OK: lot={lot['id']} auction={auction['id']} bid={bid['id']}")
 
 
