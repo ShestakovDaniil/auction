@@ -309,6 +309,9 @@ done
 
 curl -fsS --max-time 5 http://172.16.10.10:8011/health |
     grep -Fq '"status":"ok"'
+version=$(curl -fsS --max-time 5 http://172.16.10.10:8011/version)
+expected='"version":"'"$image"'"'
+printf '%s' "$version" | grep -Fq "$expected"
 
 docker compose --env-file .env.container exec -T app python -m scripts.release_smoke
 REMOTE

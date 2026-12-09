@@ -37,7 +37,7 @@ def _is_public_request(request: Request) -> bool:
     path = request.url.path
     if path.startswith("/static/"):
         return True
-    if path in {"/login", "/register", "/health", "/redoc", "/openapi.json"} or path.startswith("/docs"):
+    if path in {"/login", "/register", "/health", "/version", "/redoc", "/openapi.json"} or path.startswith("/docs"):
         return True
     if path == "/api/users" and request.method == "POST":
         return True
