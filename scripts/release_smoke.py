@@ -27,10 +27,7 @@ class Client:
                 body = json.dumps(payload).encode()
                 headers["Content-Type"] = "application/json"
         if csrf:
-            headers["X-CSRF-Token"] = next(
-                cookie.value for cookie in self.cookies
-                if cookie.name == "csrf_token"
-            )
+            headers["X-CSRF-Token"] = next(cookie.value for cookie in self.cookies if cookie.name == "csrf_token")
         try:
             with self.opener.open(
                 Request(BASE + path, data=body, headers=headers, method=method),
@@ -39,15 +36,14 @@ class Client:
                 data = response.read()
                 return response.status, json.loads(data) if data.startswith(b"{") else data
         except HTTPError as exc:
-            raise RuntimeError(
-                f"{method} {path}: HTTP {exc.code}: {exc.read()[:200]!r}"
-            ) from exc
+            raise RuntimeError(f"{method} {path}: HTTP {exc.code}: {exc.read()[:200]!r}") from exc
 
     def login(self, username, password):
         self.request("GET", "/login")
         csrf = next(c.value for c in self.cookies if c.name == "csrf_token")
         status, _ = self.request(
-            "POST", "/login",
+            "POST",
+            "/login",
             {"identity": username, "password": password, "csrf_token": csrf},
             form=True,
         )
@@ -69,7 +65,8 @@ def main():
     ):
         username = f"smoke_{prefix}_{suffix}"
         status, _ = client.request(
-            "POST", "/api/users",
+            "POST",
+            "/api/users",
             {
                 "username": username,
                 "email": f"{username}@example.org",
@@ -81,14 +78,16 @@ def main():
         client.login(username, password)
 
     status, lot = seller.request(
-        "POST", "/api/lots",
+        "POST",
+        "/api/lots",
         {"title": f"Smoke lot {suffix}", "start_price": "100.00"},
         csrf=True,
     )
     assert status == 201
     now = datetime.now()
     status, auction = seller.request(
-        "POST", "/api/auctions",
+        "POST",
+        "/api/auctions",
         {
             "lot_id": lot["id"],
             "start_time": (now - timedelta(minutes=1)).isoformat(),
@@ -99,7 +98,8 @@ def main():
     assert status == 201
 
     status, bid = buyer.request(
-        "POST", f"/api/auctions/{auction['id']}/bids",
+        "POST",
+        f"/api/auctions/{auction['id']}/bids",
         {"amount": "120.00"},
         csrf=True,
     )
