@@ -21,3 +21,5 @@ backups/
 !.env.container.example
 .ci/registry/
 sast_report.html
+
+observability/.env

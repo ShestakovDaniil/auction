@@ -1,0 +1,20 @@
+groups:
+  - name: auction-staging
+    rules:
+      - alert: AuctionStagingUnavailable
+        expr: up{job="auction-staging"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Staging application is unavailable"
+          description: "Prometheus cannot scrape the staging application for one minute."
+
+      - alert: AuctionStagingNotReady
+        expr: auction_app_ready{job="auction-staging"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Staging application is not ready"
+          description: "The application health check reports a database problem for one minute."
