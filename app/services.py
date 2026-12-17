@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.access import get_owned_lot
 from app.auth import hash_password
 from app.config import get_settings
+from app.metrics import BIDS_COMMITTED
 from app.models import Auction, AuctionStatus, Bid, FavoriteLot, Lot, LotStatus, User, UserRole
 from app.schemas import AuctionCreate, BidCreate, LotCreate, UserCreate
 from app.domain import minimum_allowed_bid
@@ -185,6 +186,7 @@ def place_bid(db: Session, buyer: User, auction_id: int, data: BidCreate) -> Bid
     auction.current_price = amount
     db.add(bid)
     db.commit()
+    BIDS_COMMITTED.inc()
     db.refresh(bid)
     return bid
 

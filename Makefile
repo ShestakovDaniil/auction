@@ -25,7 +25,7 @@ format:
 	$(RUFF) format app scripts tests alembic
 
 run:
-	$(PYTHON) -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+	$(PYTHON) -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 
 # All unit, SQLite integration and MariaDB integration tests; failed or missing DB is fatal.
 test:
