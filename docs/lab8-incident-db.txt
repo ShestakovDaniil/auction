@@ -1,0 +1,26 @@
+Thu Dec 17 02:20:22 PM UTC 2026
+STOPPING STAGING DB
+HEALTH DURING INCIDENT:
+HTTP/1.1 503 Service Unavailable
+date: Thu, 17 Dec 2026 14:20:23 GMT
+server: uvicorn
+content-length: 55
+content-type: application/json
+x-content-type-options: nosniff
+x-frame-options: DENY
+referrer-policy: same-origin
+permissions-policy: camera=(), microphone=(), geolocation=()
+content-security-policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'
+x-request-id: 546bb50d4c734d57bd58791f06cbd6c8
+
+{"detail":"База данных недоступна"}APP_READY DURING INCIDENT:
+auction_app_ready 0.0
+APPLICATION LOG:
+[2Kapp-1  | {"time":"2026-12-17T14:20:27.623+00:00","level":"ERROR","event":"db_health_failed","request_id":"546bb50d4c734d57bd58791f06cbd6c8","component":"database","error_type":"OperationalError"}
+PROMETHEUS AFTER NEXT SCRAPE:
+APP_READY_IN_PROMETHEUS ['0']
+ALERT AuctionStagingUnavailable inactive ok
+ALERT AuctionStagingNotReady inactive ok
+RESTORING STAGING DB
+HEALTH AFTER RESTORE:
+{"status":"ok"}
