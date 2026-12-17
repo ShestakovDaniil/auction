@@ -2,14 +2,16 @@
 
 from datetime import datetime, timedelta
 
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 import pytest
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth import create_access_token, hash_password
 from app.db import get_db
 from app.main import app
-from app.schemas import AuctionCreate, LotCreate
-from app.services import create_auction, create_lot
+from app.schemas import AuctionCreate, BidCreate, LotCreate
+from app.services import create_auction, create_lot, place_bid
 
 
 @pytest.fixture
@@ -113,3 +115,116 @@ def test_catalog_sort_by_current_price(http_client, db, actors):
     sorted_page = http_client.get("/?sort=price_asc")
     assert sorted_page.status_code == 200
     assert 'class="button button-ghost" href="/"' in sorted_page.text
+
+
+def test_structured_logs_do_not_contain_secrets(http_client):
+    import json
+    import logging
+    from io import StringIO
+
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.structured_logging import JsonFormatter
+
+    password = "PRIVATE_PASSWORD_SENTINEL"
+    token = "PRIVATE_TOKEN_SENTINEL"
+    db_secret = "PRIVATE_DB_SECRET_SENTINEL"
+
+    output = StringIO()
+    handler = logging.StreamHandler(output)
+    handler.setFormatter(JsonFormatter())
+    app_logger = logging.getLogger("auction_lab")
+    app_logger.addHandler(handler)
+
+    class BrokenDB:
+        def execute(self, _query):
+            raise SQLAlchemyError(f"database password: {db_secret}")
+
+    def broken_db():
+        yield BrokenDB()
+
+    try:
+        # Пароль в теле, токен в URL и заголовке не должны попасть в журнал.
+        response = http_client.post(
+            f"/version?token={token}",
+            json={"password": password},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 405
+
+        app.dependency_overrides[get_db] = broken_db
+        failed_health = http_client.get("/health")
+        assert failed_health.status_code == 503
+
+        # Даже случайная попытка записать секрет обычным сообщением
+        # должна превратиться в безопасное application_event.
+        app_logger.warning("password=%s", password)
+    finally:
+        app_logger.removeHandler(handler)
+
+    journal = output.getvalue()
+    assert password not in journal
+    assert token not in journal
+    assert db_secret not in journal
+
+    entries = [json.loads(line) for line in journal.splitlines()]
+    assert any(item["event"] == "http_request" and item["operation"] == "/version" and item["status_code"] == 405 for item in entries)
+    assert any(
+        item["event"] == "db_health_failed" and item["component"] == "database" and item["request_id"] == failed_health.headers["X-Request-ID"]
+        for item in entries
+    )
+    assert any(item["event"] == "application_event" for item in entries)
+
+
+def _metric_value(body: str, name: str) -> float:
+    for line in body.splitlines():
+        if line.startswith(name + " "):
+            return float(line.rsplit(" ", 1)[1])
+    raise AssertionError(f"Metric {name} not found")
+
+
+def test_metrics_track_requests_health_and_committed_bids(http_client, db, actors):
+    seller, buyer, _, _ = actors
+
+    assert http_client.get("/health").status_code == 200
+    before = http_client.get("/metrics")
+    assert before.status_code == 200
+    assert _metric_value(before.text, "auction_app_ready") == 1
+    assert 'auction_http_requests_total{method="GET",operation="/health",status="200"}' in before.text
+    assert any(line.startswith("auction_http_request_duration_seconds_bucket{") and 'operation="/health"' in line for line in before.text.splitlines())
+
+    initial_bids = _metric_value(before.text, "auction_bids_committed_total")
+    lot = create_lot(db, seller, LotCreate(title="Metric test lot", start_price="100"))
+    auction = create_auction(
+        db,
+        seller,
+        AuctionCreate(
+            lot_id=lot.id,
+            start_time=datetime.now() - timedelta(minutes=1),
+            end_time=datetime.now() + timedelta(hours=1),
+        ),
+    )
+
+    with pytest.raises(HTTPException):
+        place_bid(db, seller, auction.id, BidCreate(amount="120"))
+    assert _metric_value(http_client.get("/metrics").text, "auction_bids_committed_total") == initial_bids
+
+    place_bid(db, buyer, auction.id, BidCreate(amount="120"))
+    assert _metric_value(http_client.get("/metrics").text, "auction_bids_committed_total") == initial_bids + 1
+
+    class BrokenDB:
+        def execute(self, _query):
+            raise SQLAlchemyError("unavailable")
+
+    original_override = app.dependency_overrides[get_db]
+    app.dependency_overrides[get_db] = lambda: BrokenDB()
+    try:
+        assert http_client.get("/health").status_code == 503
+        failed = http_client.get("/metrics").text
+        assert _metric_value(failed, "auction_app_ready") == 0
+        assert 'auction_http_errors_total{operation="/health",status="503"}' in failed
+    finally:
+        app.dependency_overrides[get_db] = original_override
+
+    assert http_client.get("/health").status_code == 200
+    assert _metric_value(http_client.get("/metrics").text, "auction_app_ready") == 1
