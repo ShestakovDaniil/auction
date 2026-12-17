@@ -139,6 +139,26 @@ def main():
         assert status == 200
         assert page.index(first.encode()) < page.index(second.encode())
     print("Catalog sort OK")
+    for lower, upper, included, excluded in (
+        ("100", "200", cheap_title, expensive_title),
+        ("200", "300", expensive_title, cheap_title),
+    ):
+        status, page = buyer.request(
+            "GET",
+            "/?"
+            + urlencode(
+                {
+                    "q": suffix,
+                    "status": "active",
+                    "min_price": lower,
+                    "max_price": upper,
+                }
+            ),
+        )
+        assert status == 200
+        assert included.encode() in page
+        assert excluded.encode() not in page
+    print("Catalog price range OK")
 
     print(f"Smoke OK: lot={lot['id']} auction={auction['id']} bid={bid['id']}")
 

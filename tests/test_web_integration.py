@@ -228,3 +228,41 @@ def test_metrics_track_requests_health_and_committed_bids(http_client, db, actor
 
     assert http_client.get("/health").status_code == 200
     assert _metric_value(http_client.get("/metrics").text, "auction_app_ready") == 1
+
+
+def test_catalog_price_range_and_validation(http_client, db, actors):
+    seller, buyer, _, _ = actors
+    for title, price in (
+        ("Range Low", "50.00"),
+        ("Range Middle", "100.00"),
+        ("Range High", "200.00"),
+    ):
+        lot = create_lot(db, seller, LotCreate(title=title, start_price=price))
+        create_auction(
+            db,
+            seller,
+            AuctionCreate(
+                lot_id=lot.id,
+                start_time=datetime.now() - timedelta(minutes=1),
+                end_time=datetime.now() + timedelta(hours=1),
+            ),
+        )
+
+    http_client.cookies.set("access_token", create_access_token(buyer))
+
+    response = http_client.get("/?q=Range&status=active&sort=price_asc&min_price=75&max_price=150")
+    assert response.status_code == 200
+    assert "Range Middle" in response.text
+    assert "Range Low" not in response.text
+    assert "Range High" not in response.text
+    assert 'name="min_price"' in response.text
+    assert 'name="max_price"' in response.text
+
+    redirected = http_client.get("/?page=99&q=Range&status=active&sort=price_asc&min_price=75&max_price=150")
+    assert redirected.status_code == 303
+    assert "min_price=75" in redirected.headers["location"]
+    assert "max_price=150" in redirected.headers["location"]
+    assert "sort=price_asc" in redirected.headers["location"]
+
+    for query in ("min_price=-1", "max_price=1.001", "min_price=200&max_price=100"):
+        assert http_client.get("/?" + query).status_code == 422

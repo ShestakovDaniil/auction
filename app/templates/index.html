@@ -56,8 +56,18 @@
                 <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Сначала дорогие</option>
             </select>
         </label>
+        <label class="price-field">
+            <span class="sr-only">Цена от, ₽</span>
+            <input type="number" name="min_price" min="0" step="0.01"
+                   value="{{ min_price if min_price is not none else '' }}" placeholder="Цена от, ₽">
+        </label>
+        <label class="price-field">
+            <span class="sr-only">Цена до, ₽</span>
+            <input type="number" name="max_price" min="0" step="0.01"
+                   value="{{ max_price if max_price is not none else '' }}" placeholder="Цена до, ₽">
+        </label>
         <button class="button button-primary" type="submit">Найти</button>
-        {% if q or status_filter != 'active' or sort_by != 'default' %}<a class="button button-ghost" href="/">Сбросить</a>{% endif %}
+        {% if q or status_filter != 'active' or sort_by != 'default' or min_price is not none or max_price is not none %}<a class="button button-ghost" href="/">Сбросить</a>{% endif %}
     </form>
 
     {% if auctions %}
@@ -95,7 +105,7 @@
     {% if total_pages > 1 %}
     <nav class="pagination" aria-label="Страницы каталога">
         {% if page > 1 %}
-            <a href="/?page={{ page - 1 }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}">← Назад</a>
+            <a href="/?page={{ page - 1 }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}{% if min_price is not none %}&min_price={{ min_price }}{% endif %}{% if max_price is not none %}&max_price={{ max_price }}{% endif %}">← Назад</a>
         {% else %}<span class="disabled">← Назад</span>{% endif %}
 
         <div class="page-numbers">
@@ -103,7 +113,7 @@
                 {% if number == page %}
                     <span class="current">{{ number }}</span>
                 {% elif number == 1 or number == total_pages or (number >= page - 2 and number <= page + 2) %}
-                    <a href="/?page={{ number }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}">{{ number }}</a>
+                    <a href="/?page={{ number }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}{% if min_price is not none %}&min_price={{ min_price }}{% endif %}{% if max_price is not none %}&max_price={{ max_price }}{% endif %}">{{ number }}</a>
                 {% elif number == page - 3 or number == page + 3 %}
                     <span class="ellipsis">…</span>
                 {% endif %}
@@ -111,7 +121,7 @@
         </div>
 
         {% if page < total_pages %}
-            <a href="/?page={{ page + 1 }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}">Вперёд →</a>
+            <a href="/?page={{ page + 1 }}&status={{ status_filter }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if sort_by != 'default' %}&sort={{ sort_by }}{% endif %}{% if min_price is not none %}&min_price={{ min_price }}{% endif %}{% if max_price is not none %}&max_price={{ max_price }}{% endif %}">Вперёд →</a>
         {% else %}<span class="disabled">Вперёд →</span>{% endif %}
     </nav>
     {% endif %}

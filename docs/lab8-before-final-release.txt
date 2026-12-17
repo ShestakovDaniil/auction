@@ -1,0 +1,13 @@
+Thu Dec 17 02:00:53 PM UTC 2026
+NAME                        IMAGE                                                            COMMAND                  SERVICE   CREATED         STATUS                     PORTS
+auction-staging-app-1       registry:5000/auction:bd368132d3d2f593d0cf3da94287edeff52c3af2   "python -m uvicorn a…"   app       2 minutes ago   Up 2 minutes (healthy)     172.16.10.10:8011->8000/tcp
+auction-staging-db-1        mariadb:11.4.12                                                  "docker-entrypoint.s…"   db        7 days ago      Up 2 hours (healthy)       3306/tcp
+auction-staging-migrate-1   registry:5000/auction:bd368132d3d2f593d0cf3da94287edeff52c3af2   "python -m scripts.m…"   migrate   3 minutes ago   Exited (0) 2 minutes ago
+{"status":"ok"}
+{"version":"registry:5000/auction:bd368132d3d2f593d0cf3da94287edeff52c3af2"}
+TARGET auction-staging up
+TARGET cadvisor-auction-app up
+TARGET node-auction-app up
+TARGET prometheus up
+ALERT AuctionStagingUnavailable inactive ok
+ALERT AuctionStagingNotReady inactive ok
