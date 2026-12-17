@@ -29,10 +29,10 @@ tests:
         alertname: AuctionStagingUnavailable
         exp_alerts: []
 
-      - eval_time: 1m
+      - eval_time: 30s
         alertname: AuctionStagingNotReady
         exp_alerts: []
-      - eval_time: 1m30s
+      - eval_time: 45s
         alertname: AuctionStagingNotReady
         exp_alerts:
           - exp_labels:
@@ -41,7 +41,7 @@ tests:
               severity: critical
             exp_annotations:
               summary: "Staging application is not ready"
-              description: "The application health check reports a database problem for one minute."
+              description: "The application health check reports a database problem for 30 seconds."
       - eval_time: 2m30s
         alertname: AuctionStagingNotReady
         exp_alerts: []
