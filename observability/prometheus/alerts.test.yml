@@ -1,0 +1,47 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="auction-staging",instance="app:8000"}'
+        values: '1 0x8 1x4'
+      - series: 'auction_app_ready{job="auction-staging",instance="app:8000"}'
+        values: '1 0x8 1x4'
+
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AuctionStagingUnavailable
+        exp_alerts: []
+      - eval_time: 1m30s
+        alertname: AuctionStagingUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: auction-staging
+              instance: app:8000
+              severity: critical
+            exp_annotations:
+              summary: "Staging application is unavailable"
+              description: "Prometheus cannot scrape the staging application for one minute."
+      - eval_time: 2m30s
+        alertname: AuctionStagingUnavailable
+        exp_alerts: []
+
+      - eval_time: 1m
+        alertname: AuctionStagingNotReady
+        exp_alerts: []
+      - eval_time: 1m30s
+        alertname: AuctionStagingNotReady
+        exp_alerts:
+          - exp_labels:
+              job: auction-staging
+              instance: app:8000
+              severity: critical
+            exp_annotations:
+              summary: "Staging application is not ready"
+              description: "The application health check reports a database problem for one minute."
+      - eval_time: 2m30s
+        alertname: AuctionStagingNotReady
+        exp_alerts: []
